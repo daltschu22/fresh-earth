@@ -29,14 +29,16 @@ class Scene(BaseModel):
 
 
 class Quality(BaseModel):
-    cloud_percent: float
-    shadow_percent: float
+    cloud_percent: float | None
+    shadow_percent: float | None
     coverage_percent: float
-    snow_percent: float
+    snow_percent: float | None
 
     def usable(self, request: SearchRequest) -> bool:
         return (
             self.coverage_percent >= request.min_coverage
+            and self.cloud_percent is not None
+            and self.shadow_percent is not None
             and self.cloud_percent + self.shadow_percent <= request.max_cloud
         )
 

@@ -10,6 +10,8 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 
+from app.aerial import AerialService
+from app.aerial import router as aerial_router
 from app.cache import Cache
 from app.config import Settings
 from app.geo import bounding_box, coordinates
@@ -34,12 +36,14 @@ def create_app(settings: Settings | None = None, provider=None) -> FastAPI:
             app.state.service = SearchService(
                 provider or CopernicusProvider(settings, client), app.state.cache, settings
             )
+            app.state.aerial = AerialService(client, app.state.cache, settings.search_ttl_seconds)
             app.state.geocode_lock = asyncio.Lock()
             app.state.last_geocode = 0.0
             yield
             await app.state.service.close()
 
     app = FastAPI(title="Fresh Earth", lifespan=lifespan, docs_url=None, redoc_url=None)
+    app.include_router(aerial_router)
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
     @app.middleware("http")
@@ -87,6 +91,7 @@ def create_app(settings: Settings | None = None, provider=None) -> FastAPI:
             "source": "Sentinel-2 L2A",
             "resolution_m": 10,
             "max_candidates": settings.max_candidates,
+            "aerial_ready": True,
         }
 
     class GeocodeQuery(BaseModel):
@@ -186,7 +191,7 @@ def create_app(settings: Settings | None = None, provider=None) -> FastAPI:
         if not re.fullmatch(r"[a-f0-9]{64}", image_id):
             raise HTTPException(404, "Image not found.")
         rendered = app.state.cache.get_image(image_id)
-        if not rendered:
+        if not rendered or "scene" not in rendered.metadata:
             raise HTTPException(
                 404, "Image cache expired. Select the acquisition again to reload it."
             )
@@ -195,9 +200,11 @@ def create_app(settings: Settings | None = None, provider=None) -> FastAPI:
     @app.get("/api/images/{image_id}.png")
     async def image(image_id: str, download: bool = Query(False)):
         rendered = get_image(image_id)
-        date = rendered.metadata["scene"]["acquired_at"][:10]
+        scene = rendered.metadata["scene"]
+        date = scene["acquired_at"][:10]
+        prefix = "sentinel-2" if scene["provider"] == "copernicus" else "aerial"
         headers = {
-            "Content-Disposition": f'{"attachment" if download else "inline"}; filename="sentinel-2-{date}-{image_id[:8]}.png"'
+            "Content-Disposition": f'{"attachment" if download else "inline"}; filename="{prefix}-{date}-{image_id[:8]}.png"'
         }
         return Response(rendered.png, media_type="image/png", headers=headers)
 
@@ -207,7 +214,7 @@ def create_app(settings: Settings | None = None, provider=None) -> FastAPI:
         return JSONResponse(
             {**rendered.metadata, "quality": rendered.quality.model_dump()},
             headers={
-                "Content-Disposition": f'attachment; filename="sentinel-2-{image_id[:8]}.json"',
+                "Content-Disposition": f'attachment; filename="fresh-earth-{image_id[:8]}.json"',
             },
         )
 

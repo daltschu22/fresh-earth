@@ -14,7 +14,7 @@
     <div class="topbar-right"><span class="tag">PRIVATE WORKSPACE</span><span id="connection" class="connection">Checking connection</span></div>
   </header>
   <main>
-    <div class="intro"><div><p class="eyebrow">YOUR WINDOW FROM ORBIT</p><h1>A clearer view, as of now.</h1><p class="subtitle">Find the freshest usable satellite image of a place that matters to you.</p></div><div class="source-note"><span class="source-dot"></span><div>Sentinel-2 optical imagery<small>10 m resolution · Free archive</small></div></div></div>
+    <div class="intro"><div><p class="eyebrow">A FRESHER LOOK. A CLOSER VIEW.</p><h1>A clearer view, as of now.</h1><p class="subtitle">Explore detailed aerial photography and recent satellite images of the same place.</p></div><div class="source-note"><span class="source-dot"></span><div>Satellite + aerial imagery<small>Free public archives · Capture dates included</small></div></div></div>
     <aside id="setup" class="setup" hidden>
       <div><strong>One connection before your first image.</strong><p>Create a free <a href="https://dataspace.copernicus.eu/" target="_blank" rel="noopener">Copernicus account</a>, then create an OAuth client in the <a href="https://shapps.dataspace.copernicus.eu/dashboard/" target="_blank" rel="noopener">Sentinel Hub dashboard</a> under User settings.</p><details><summary>Connect your account</summary><p>On the server, set <code>CDSE_CLIENT_ID</code> and <code>CDSE_CLIENT_SECRET</code> as runtime environment variables, then redeploy. Credentials stay on the server.</p></details></div><span class="tag">SETUP NEEDED</span>
     </aside>
@@ -27,25 +27,31 @@
         <div class="divider"></div>
         <form id="search-form">
           <div class="section-title"><span class="step">02</span><h2>Set your search</h2></div>
+          <label for="imagery-mode">Imagery view</label><select id="imagery-mode"><option value="aerial" selected>Detailed aerial · Free U.S. imagery</option><option value="satellite">Recent satellite · Sentinel-2</option></select><p id="mode-hint" class="hint">Inspect property detail with NAIP and MassGIS. Aerial captures may be several years old.</p>
           <label for="area">Area width <output id="area-value" for="area">5 km</output></label><input id="area" type="range" min="0.5" max="20" step="0.5" value="5"><div class="range-labels"><span>0.5 km</span><span>20 km</span></div>
-          <div class="field-row"><div><label for="days">Look back</label><select id="days"><option value="30">30 days</option><option value="90" selected>90 days</option><option value="180">180 days</option></select></div><div><label for="cloud">Cloud + shadow</label><select id="cloud"><option value="5">Up to 5%</option><option value="10">Up to 10%</option><option value="20" selected>Up to 20%</option><option value="40">Up to 40%</option><option value="80">Up to 80%</option><option value="100">Any coverage</option></select></div></div>
-          <p class="hint">At least 95% of your crop must contain valid data. Cloud and shadow are checked at your location.</p>
-          <button id="search" class="primary" type="submit" disabled>Find freshest image <span>→</span></button>
+          <div id="satellite-filters" class="field-row" hidden><div><label for="days">Look back</label><select id="days"><option value="30">30 days</option><option value="90" selected>90 days</option><option value="180">180 days</option></select></div><div><label for="cloud">Cloud + shadow</label><select id="cloud"><option value="5">Up to 5%</option><option value="10">Up to 10%</option><option value="20" selected>Up to 20%</option><option value="40">Up to 40%</option><option value="80">Up to 80%</option><option value="100">Any coverage</option></select></div></div>
+          <p id="satellite-quality-hint" class="hint" hidden>At least 95% of your crop must contain valid data. Cloud and shadow are checked at your location.</p>
+          <button id="search" class="primary" type="submit" disabled>Find detailed imagery <span>→</span></button>
         </form>
-        <div class="resolution-note"><span>↔</span><p><strong>A landscape-level view.</strong> Each pixel covers about 10 × 10 meters. Great for fields, coastlines, and urban change; individual building details are limited.</p></div>
+        <div id="resolution-note" class="resolution-note"><span>↔</span><p><strong>A landscape-level view.</strong> Each pixel covers about 10 × 10 meters. Great for fields, coastlines, and urban change; individual building details are limited.</p></div>
       </section>
       <section class="visuals" aria-label="Location and satellite preview">
         <div class="map-header"><h2>Location explorer</h2><div class="map-actions"><label class="overlay-switch"><input id="overlay-toggle" type="checkbox" disabled> Image overlay</label><button id="recenter" class="text-button" disabled>Recenter ⌖</button></div></div>
         <div id="map" aria-label="Interactive map: click to select a location"></div>
         <div class="map-caption"><span id="crop-caption">Select a point to see the search area</span><span>WGS 84</span></div>
-        <div class="preview-header"><div><p class="eyebrow">SATELLITE PREVIEW</p><h2 id="preview-title">Your next perspective.</h2></div><a id="download" class="download" hidden>Download PNG ↓</a></div>
+        <div class="preview-header"><div><p id="preview-eyebrow" class="eyebrow">DETAILED AERIAL VIEW</p><h2 id="preview-title">Your next perspective.</h2></div><a id="download" class="download" hidden>Download PNG ↓</a></div>
         <div id="status" class="status" role="status" aria-live="polite">Choose a location to begin.</div>
-        <div class="preview-body"><div id="empty-preview" class="empty-preview"><div class="orbit"><span>✦</span></div><h3>A place. A date. A clearer picture.</h3><p>Your most recent usable acquisition will appear here,<br>with its capture date and local cloud coverage.</p></div><img id="satellite-image" alt="" hidden></div>
+        <div class="preview-body"><div id="empty-preview" class="empty-preview"><div class="orbit"><span>✦</span></div><h3>A place. A date. A clearer picture.</h3><p>Your most recent usable acquisition will appear here,<br>with its capture date and local cloud coverage.</p></div><img id="satellite-image" alt="" hidden><div id="aerial-view" hidden>
+          <div class="aerial-toolbar"><label for="aerial-collection">Collection</label><select id="aerial-collection"></select><div class="aerial-actions"><button id="aerial-detail" class="text-button" type="button">Property detail ⌖</button><button id="aerial-area" class="text-button" type="button">Whole area</button><button id="aerial-retry" class="text-button" type="button">Reload tiles</button></div></div>
+          <div id="aerial-map" aria-label="Detailed aerial imagery: zoom and pan to inspect the selected collection"></div>
+          <div id="aerial-loading" class="aerial-caption" role="status" aria-live="polite"></div>
+          <div class="aerial-download-row"><button id="aerial-download" class="download" type="button">Download this view ↓</button><a id="aerial-metadata" hidden>Download metadata</a><span id="aerial-download-note">PNG at full tile detail. Zoom in for smaller downloads.</span></div>
+        </div></div>
         <div id="metadata" class="metadata" hidden></div><div id="image-detail" class="image-detail" hidden></div>
       </section>
     </div>
-    <section class="history"><div class="history-heading"><div><p class="eyebrow">LOOK BACK THROUGH TIME</p><h2>Acquisition history <span id="history-count">0</span></h2></div><p>Newest first · Select a date to inspect the same area</p></div><div id="history-list" class="history-list"><p class="history-empty">Available acquisitions will appear after your first search.</p></div></section>
-    <footer><span>fresh earth. <span class="muted">A little closer to the bigger picture.</span></span><span>Imagery: Copernicus Sentinel data · Map &amp; geocoding: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></span></footer>
+    <section class="history"><div class="history-heading"><div><p class="eyebrow">LOOK BACK THROUGH TIME</p><h2><span id="history-title">Aerial collections</span> <span id="history-count">0</span></h2></div><p id="history-hint">Sharpest first · Capture dates included</p></div><div id="history-list" class="history-list"><p class="history-empty">Available acquisitions will appear after your first search.</p></div></section>
+    <footer><span>fresh earth. <span class="muted">A little closer to the bigger picture.</span></span><span>Imagery: Copernicus · USDA NAIP / Microsoft Planetary Computer · MassGIS<br>Map &amp; geocoding: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></span></footer>
   </main>
 </body>
 </html>
