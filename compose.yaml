@@ -1,0 +1,17 @@
+services:
+  fresh-earth:
+    build: .
+    ports:
+      - "${BIND_IP:-127.0.0.1}:8790:8000"
+    environment:
+      CDSE_CLIENT_ID: ${CDSE_CLIENT_ID:-}
+      CDSE_CLIENT_SECRET: ${CDSE_CLIENT_SECRET:-}
+      DATA_DIR: /app/data
+    volumes:
+      - imagery-cache:/app/data
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+volumes:
+  imagery-cache:
