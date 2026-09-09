@@ -63,6 +63,8 @@ set `BIND_IP` to a LAN address when network access is intended. Keep **one
 Uvicorn worker**: background searches and the shared geocoder rate limiter
 live in that process.
 
+When using a reverse proxy, set `FORWARDED_ALLOW_IPS` to the trusted proxy address.
+
 ## Copernicus credentials
 
 1. Register for a free [Copernicus Data Space account](https://dataspace.copernicus.eu/).
