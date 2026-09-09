@@ -21,3 +21,16 @@ jobs:
       - run: ruff check app tests && ruff format --check app tests
       - run: pytest -q
       - run: docker build -t fresh-earth:ci .
+      - name: Verify Coolify-compatible container health
+        run: |
+          docker run -d --name fresh-earth-smoke fresh-earth:ci
+          for attempt in $(seq 1 15); do
+            if docker exec fresh-earth-smoke curl -fsS http://127.0.0.1:8000/api/health; then
+              docker rm -f fresh-earth-smoke
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs fresh-earth-smoke
+          docker rm -f fresh-earth-smoke
+          exit 1
